@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Penyortir Jeruk</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-mark">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="14" r="7.5"></circle>
+            <path d="M12 6.5V3.5"></path>
+            <path d="M12 5.5c2.2-2.2 5-2 5.5-1.5-0.4 2.2-2.4 3.5-5.5 2.5"></path>
+          </svg>
+        </div>
+        <h1>Penyortir Jeruk</h1>
+      </div>
+
+      <div class="topbar-actions">
+        <span id="blynkStatus" class="status-pill offline">
+          <i class="pulse-dot"></i>
+          <span class="status-text">Blynk Offline</span>
+        </span>
+        <a href="/api/export" class="btn btn-ghost">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+            <polyline points="7 10 12 15 17 10"></polyline>
+            <line x1="12" y1="15" x2="12" y2="3"></line>
+          </svg>
+          <span>CSV</span>
+        </a>
+        <button id="btnReset" class="btn btn-ghost">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path>
+            <path d="M3 3v5h5"></path>
+          </svg>
+          <span>Reset</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section class="primary">
+      <div class="card viewport-card">
+        <div class="viewport" id="viewport">
+          <span id="stageBadge" class="stage-badge hidden">LIVE</span>
+          <img id="streamImg" class="hidden" alt="Deteksi" />
+          <div id="emptyState" class="empty-state">
+            <div class="empty-icon">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"></path>
+                <circle cx="12" cy="13" r="3"></circle>
+              </svg>
+            </div>
+            <span>Kamera nonaktif</span>
+          </div>
+        </div>
+
+        <div class="toolbar">
+          <div class="toolbar-group">
+            <button id="btnCamera" class="btn btn-primary">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polygon points="23 7 16 12 23 17 23 7"></polygon>
+                <rect x="1" y="5" width="15" height="14" rx="2" ry="2"></rect>
+              </svg>
+              <span id="btnCameraText">Mulai Kamera</span>
+            </button>
+            <label class="btn btn-secondary file-btn">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                <polyline points="17 8 12 3 7 8"></polyline>
+                <line x1="12" y1="3" x2="12" y2="15"></line>
+              </svg>
+              <span>Upload Foto</span>
+              <input id="fileInput" type="file" accept="image/*" hidden />
+            </label>
+          </div>
+          <button id="btnCapture" class="btn btn-ghost" disabled>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="20 6 9 17 4 12"></polyline>
+            </svg>
+            <span>Catat</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="card distribution-card">
+        <div class="counters">
+          <div class="counter-item">
+            <div class="counter-meta">
+              <span class="counter-label"><i class="dot dot-orange"></i>Kelas A</span>
+              <span class="counter-sub">Premium</span>
+            </div>
+            <strong id="countA" class="mono">0</strong>
+          </div>
+          <div class="counter-item">
+            <div class="counter-meta">
+              <span class="counter-label"><i class="dot dot-amber"></i>Kelas B</span>
+              <span class="counter-sub">Standar</span>
+            </div>
+            <strong id="countB" class="mono">0</strong>
+          </div>
+          <div class="counter-item">
+            <div class="counter-meta">
+              <span class="counter-label"><i class="dot dot-blue"></i>Kelas C</span>
+              <span class="counter-sub">Kecil</span>
+            </div>
+            <strong id="countC" class="mono">0</strong>
+          </div>
+          <div class="counter-item">
+            <div class="counter-meta">
+              <span class="counter-label"><i class="dot dot-green"></i>Kelas R</span>
+              <span class="counter-sub">Reject</span>
+            </div>
+            <strong id="countR" class="mono">0</strong>
+          </div>
+        </div>
+        <div class="ratio-bar">
+          <span id="barA" class="ratio-seg seg-orange"></span>
+          <span id="barB" class="ratio-seg seg-amber"></span>
+          <span id="barC" class="ratio-seg seg-blue"></span>
+          <span id="barR" class="ratio-seg seg-green"></span>
+        </div>
+      </div>
+    </section>
+
+    <aside class="sidebar">
+      <div class="card telemetry-card">
+        <div class="telemetry-head">
+          <div class="result-badge-wrap">
+            <span id="rgbSwatch" class="rgb-swatch"></span>
+            <div>
+              <span class="eyebrow">Kelas (V4)</span>
+              <strong id="valKelas" class="result-title">-</strong>
+            </div>
+          </div>
+          <span id="valDetail" class="size-pill">-</span>
+        </div>
+
+        <div class="rgb-grid">
+          <div class="rgb-box">
+            <span class="metric-label">R (V0)</span>
+            <strong id="valR" class="mono">-</strong>
+          </div>
+          <div class="rgb-box">
+            <span class="metric-label">G (V1)</span>
+            <strong id="valG" class="mono">-</strong>
+          </div>
+          <div class="rgb-box">
+            <span class="metric-label">B (V2)</span>
+            <strong id="valB" class="mono">-</strong>
+          </div>
+          <div class="rgb-box">
+            <span class="metric-label">Diameter (V3)</span>
+            <strong id="valDiameter" class="mono">-</strong>
+          </div>
+        </div>
+      </div>
+
+      <div class="card settings-card">
+        <div class="card-head">
+          <h2>Kalibrasi</h2>
+          <button id="btnSaveConfig" class="btn btn-secondary btn-sm">Simpan</button>
+        </div>
+
+        <div class="setting-row">
+          <span>Mode Otomatis (V6)</span>
+          <label class="switch">
+            <input type="checkbox" id="toggleAuto" checked />
+            <span class="slider"></span>
+          </label>
+        </div>
+
+        <div class="field-grid">
+          <label class="field">
+            <span>Min R Matang</span>
+            <div class="input-wrap">
+              <span class="input-prefix">R ≥</span>
+              <input type="number" id="inputRMin" min="0" max="255" value="135" />
+            </div>
+          </label>
+          <label class="field">
+            <span>Rasio R / G</span>
+            <div class="input-wrap">
+              <input type="number" id="inputRGRatio" min="0.5" max="3" step="0.05" value="1.15" />
+              <span class="input-suffix">x</span>
+            </div>
+          </label>
+          <label class="field">
+            <span>Batas Sedang</span>
+            <div class="input-wrap">
+              <input type="number" id="inputSedang" min="1" step="0.5" value="6" />
+              <span class="input-suffix">cm</span>
+            </div>
+          </label>
+          <label class="field">
+            <span>Batas Besar</span>
+            <div class="input-wrap">
+              <input type="number" id="inputBesar" min="2" step="0.5" value="8" />
+              <span class="input-suffix">cm</span>
+            </div>
+          </label>
+          <label class="field">
+            <span>Skala</span>
+            <div class="input-wrap">
+              <input type="number" id="inputScale" min="1" step="0.5" value="28" />
+              <span class="input-suffix">px/cm</span>
+            </div>
+          </label>
+          <label class="field">
+            <span>Kamera</span>
+            <div class="input-wrap">
+              <span class="input-prefix">#</span>
+              <input type="number" id="inputCamIndex" min="0" max="5" value="0" />
+            </div>
+          </label>
+        </div>
+      </div>
+
+      <div class="card history-card">
+        <div class="card-head history-head">
+          <h2>Riwayat (V5)</h2>
+          <span id="historyCount" class="count-badge mono">0</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Waktu</th>
+                <th>RGB</th>
+                <th>cm</th>
+                <th>Kelas</th>
+              </tr>
+            </thead>
+            <tbody id="historyBody">
+              <tr>
+                <td colspan="4" class="muted">Belum ada data</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
