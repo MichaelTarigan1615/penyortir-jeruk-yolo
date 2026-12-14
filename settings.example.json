@@ -1,0 +1,12 @@
+{
+  "r_min_matang": 155,
+  "rg_ratio_matang": 1.25,
+  "r_min_setengah": 95,
+  "rg_ratio_setengah": 0.95,
+  "batas_sedang": 6.0,
+  "batas_besar": 8.0,
+  "px_per_cm": 28.0,
+  "blynk_token": "AUTH_TOKEN",
+  "blynk_base_url": "https://sgp1.blynk.cloud/external/api",
+  "auto_mode": true
+}

@@ -52,7 +52,9 @@
       <div class="card viewport-card">
         <div class="viewport" id="viewport">
           <span id="stageBadge" class="stage-badge hidden">LIVE</span>
-          <img id="streamImg" class="hidden" alt="Deteksi" />
+          <video id="cameraVideo" class="stage-media hidden" autoplay playsinline muted></video>
+          <canvas id="overlayCanvas" class="overlay-canvas hidden"></canvas>
+          <img id="streamImg" class="stage-media hidden" alt="Deteksi" />
           <div id="emptyState" class="empty-state">
             <div class="empty-icon">
               <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
@@ -72,6 +74,15 @@
                 <rect x="1" y="5" width="15" height="14" rx="2" ry="2"></rect>
               </svg>
               <span id="btnCameraText">Mulai Kamera</span>
+            </button>
+            <button id="btnFlipCamera" class="btn btn-secondary hidden" title="Ganti Kamera">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M11 19H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h5"></path>
+                <path d="M13 5h7a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-5"></path>
+                <circle cx="12" cy="12" r="3"></circle>
+                <path d="m18 22-3-3 3-3"></path>
+                <path d="m6 2 3 3-3 3"></path>
+              </svg>
             </button>
             <label class="btn btn-secondary file-btn">
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -96,38 +107,30 @@
         <div class="counters">
           <div class="counter-item">
             <div class="counter-meta">
-              <span class="counter-label"><i class="dot dot-orange"></i>Kelas A</span>
-              <span class="counter-sub">Premium</span>
+              <span class="counter-label"><i class="dot dot-green"></i>Mentah</span>
+              <span class="counter-sub">Wadah 1 (V5)</span>
             </div>
-            <strong id="countA" class="mono">0</strong>
+            <strong id="countMentah" class="mono">0</strong>
           </div>
           <div class="counter-item">
             <div class="counter-meta">
-              <span class="counter-label"><i class="dot dot-amber"></i>Kelas B</span>
-              <span class="counter-sub">Standar</span>
+              <span class="counter-label"><i class="dot dot-amber"></i>Setengah</span>
+              <span class="counter-sub">Wadah 2 (V6)</span>
             </div>
-            <strong id="countB" class="mono">0</strong>
+            <strong id="countSetengah" class="mono">0</strong>
           </div>
           <div class="counter-item">
             <div class="counter-meta">
-              <span class="counter-label"><i class="dot dot-blue"></i>Kelas C</span>
-              <span class="counter-sub">Kecil</span>
+              <span class="counter-label"><i class="dot dot-orange"></i>Matang</span>
+              <span class="counter-sub">Wadah 3 (V7)</span>
             </div>
-            <strong id="countC" class="mono">0</strong>
-          </div>
-          <div class="counter-item">
-            <div class="counter-meta">
-              <span class="counter-label"><i class="dot dot-green"></i>Kelas R</span>
-              <span class="counter-sub">Reject</span>
-            </div>
-            <strong id="countR" class="mono">0</strong>
+            <strong id="countMatang" class="mono">0</strong>
           </div>
         </div>
         <div class="ratio-bar">
-          <span id="barA" class="ratio-seg seg-orange"></span>
-          <span id="barB" class="ratio-seg seg-amber"></span>
-          <span id="barC" class="ratio-seg seg-blue"></span>
-          <span id="barR" class="ratio-seg seg-green"></span>
+          <span id="barMentah" class="ratio-seg seg-green"></span>
+          <span id="barSetengah" class="ratio-seg seg-amber"></span>
+          <span id="barMatang" class="ratio-seg seg-orange"></span>
         </div>
       </div>
     </section>
@@ -138,11 +141,11 @@
           <div class="result-badge-wrap">
             <span id="rgbSwatch" class="rgb-swatch"></span>
             <div>
-              <span class="eyebrow">Kelas (V4)</span>
-              <strong id="valKelas" class="result-title">-</strong>
+              <span class="eyebrow">Kategori (V4)</span>
+              <strong id="valKategori" class="result-title">-</strong>
             </div>
           </div>
-          <span id="valDetail" class="size-pill">-</span>
+          <span id="valStatus" class="size-pill">-</span>
         </div>
 
         <div class="rgb-grid">
@@ -172,7 +175,7 @@
         </div>
 
         <div class="setting-row">
-          <span>Mode Otomatis (V6)</span>
+          <span>Mode Otomatis (V9)</span>
           <label class="switch">
             <input type="checkbox" id="toggleAuto" checked />
             <span class="slider"></span>
@@ -184,14 +187,28 @@
             <span>Min R Matang</span>
             <div class="input-wrap">
               <span class="input-prefix">R ≥</span>
-              <input type="number" id="inputRMin" min="0" max="255" value="135" />
+              <input type="number" id="inputRMin" min="0" max="255" value="155" />
             </div>
           </label>
           <label class="field">
-            <span>Rasio R / G</span>
+            <span>Rasio Matang</span>
             <div class="input-wrap">
-              <input type="number" id="inputRGRatio" min="0.5" max="3" step="0.05" value="1.15" />
-              <span class="input-suffix">x</span>
+              <input type="number" id="inputRGMatang" min="0.5" max="3" step="0.05" value="1.25" />
+              <span class="input-suffix">R/G</span>
+            </div>
+          </label>
+          <label class="field">
+            <span>Rasio Setengah</span>
+            <div class="input-wrap">
+              <input type="number" id="inputRGSetengah" min="0.5" max="3" step="0.05" value="0.95" />
+              <span class="input-suffix">R/G</span>
+            </div>
+          </label>
+          <label class="field">
+            <span>Skala</span>
+            <div class="input-wrap">
+              <input type="number" id="inputScale" min="1" step="0.5" value="28" />
+              <span class="input-suffix">px/cm</span>
             </div>
           </label>
           <label class="field">
@@ -208,26 +225,12 @@
               <span class="input-suffix">cm</span>
             </div>
           </label>
-          <label class="field">
-            <span>Skala</span>
-            <div class="input-wrap">
-              <input type="number" id="inputScale" min="1" step="0.5" value="28" />
-              <span class="input-suffix">px/cm</span>
-            </div>
-          </label>
-          <label class="field">
-            <span>Kamera</span>
-            <div class="input-wrap">
-              <span class="input-prefix">#</span>
-              <input type="number" id="inputCamIndex" min="0" max="5" value="0" />
-            </div>
-          </label>
         </div>
       </div>
 
       <div class="card history-card">
         <div class="card-head history-head">
-          <h2>Riwayat (V5)</h2>
+          <h2>Riwayat</h2>
           <span id="historyCount" class="count-badge mono">0</span>
         </div>
         <div class="table-wrap">
@@ -237,7 +240,7 @@
                 <th>Waktu</th>
                 <th>RGB</th>
                 <th>cm</th>
-                <th>Kelas</th>
+                <th>Hasil</th>
               </tr>
             </thead>
             <tbody id="historyBody">

@@ -6,17 +6,21 @@ from config import AppConfig
 
 class OrangeDetector:
     COLORS = {
-        "A": (22, 115, 249),
-        "B": (8, 179, 234),
-        "C": (246, 130, 59),
-        "R": (74, 163, 22),
+        0: (74, 163, 22),
+        1: (8, 179, 234),
+        2: (22, 115, 249),
     }
 
-    CLASS_NAMES = {
-        "A": "Premium",
-        "B": "Standar",
-        "C": "Kecil",
-        "R": "Reject",
+    LABELS = {
+        0: "Mentah",
+        1: "Setengah Matang",
+        2: "Matang",
+    }
+
+    SHORT_LABELS = {
+        0: "Mentah",
+        1: "Setengah",
+        2: "Matang",
     }
 
     def __init__(self, config: AppConfig):
@@ -50,14 +54,7 @@ class OrangeDetector:
 
         return int(mean_bgr[2]), int(mean_bgr[1]), int(mean_bgr[0])
 
-    def _classify_grade(self, r_val: int, g_val: int, b_val: int, diameter: float):
-        is_matang = (
-            r_val >= self.config.r_min_matang
-            and r_val > g_val * self.config.rg_ratio_matang
-            and r_val > b_val
-        )
-        kematangan = "Matang" if is_matang else "Mentah"
-
+    def _classify_fruit(self, r_val: int, g_val: int, b_val: int, diameter: float):
         if diameter < self.config.batas_sedang:
             ukuran = "Kecil"
         elif diameter <= self.config.batas_besar:
@@ -65,16 +62,40 @@ class OrangeDetector:
         else:
             ukuran = "Besar"
 
-        if not is_matang:
-            kelas = "R"
-        elif ukuran == "Besar":
-            kelas = "A"
-        elif ukuran == "Sedang":
-            kelas = "B"
-        else:
-            kelas = "C"
+        rg_ratio = r_val / float(max(1, g_val))
 
-        return kematangan, ukuran, kelas, self.CLASS_NAMES[kelas]
+        if r_val >= self.config.r_min_matang and rg_ratio >= self.config.rg_ratio_matang and r_val > b_val:
+            kategori = 2
+            if ukuran == "Besar":
+                grade = "Grade A"
+                status_sortir = "Wadah 3 · Grade A"
+            elif ukuran == "Sedang":
+                grade = "Grade B"
+                status_sortir = "Wadah 3 · Grade B"
+            else:
+                grade = "Grade C"
+                status_sortir = "Wadah 3 · Grade C"
+        elif r_val >= self.config.r_min_setengah and rg_ratio >= self.config.rg_ratio_setengah and r_val > b_val:
+            kategori = 1
+            grade = "Tunda"
+            status_sortir = "Wadah 2 · Pematangan"
+        else:
+            kategori = 0
+            grade = "Reject"
+            status_sortir = "Wadah 1 · Reject"
+
+        return kategori, self.LABELS[kategori], self.SHORT_LABELS[kategori], ukuran, grade, status_sortir
+
+    def _extract_polygon(self, mask: np.ndarray):
+        if mask is None:
+            return []
+        cnts, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+        if not cnts:
+            return []
+        largest = max(cnts, key=cv2.contourArea)
+        epsilon = 0.012 * cv2.arcLength(largest, True)
+        approx = cv2.approxPolyDP(largest, epsilon, True)
+        return [[int(pt[0][0]), int(pt[0][1])] for pt in approx]
 
     def _filter_items(self, raw_items):
         if len(raw_items) <= 1:
@@ -155,7 +176,7 @@ class OrangeDetector:
         green_mask = cv2.inRange(hsv, np.array([36, 60, 40]), np.array([88, 255, 255]))
         return self._find_contour_item(green_mask, frame.shape)
 
-    def _build_detection(self, frame: np.ndarray, annotated: np.ndarray, item: dict):
+    def _build_detection(self, frame: np.ndarray, annotated: np.ndarray, item: dict, draw: bool):
         x1, y1, x2, y2 = item["coords"]
         mask = item["mask"]
         conf = item["conf"]
@@ -169,37 +190,42 @@ class OrangeDetector:
             px_diameter = ((x2 - x1) + (y2 - y1)) / 2.0
 
         diameter = round(float(px_diameter) / max(1.0, self.config.px_per_cm), 2)
-        kematangan, ukuran, kelas, kelas_nama = self._classify_grade(r_val, g_val, b_val, diameter)
-        color = self.COLORS[kelas]
-
-        if mask is not None:
-            roi_ann = annotated[max(0, y1):max(1, y2), max(0, x1):max(1, x2)]
-            roi_m = mask[max(0, y1):max(1, y2), max(0, x1):max(1, x2)] > 0
-            if roi_ann.size > 0 and np.any(roi_m):
-                tinted = roi_ann.copy()
-                tinted[roi_m] = (
-                    tinted[roi_m].astype(np.float32) * 0.72
-                    + np.array(color, dtype=np.float32) * 0.28
-                ).astype(np.uint8)
-                annotated[max(0, y1):max(1, y2), max(0, x1):max(1, x2)] = tinted
-            cnts, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
-            cv2.drawContours(annotated, cnts, -1, color, 2)
-        else:
-            cv2.rectangle(annotated, (x1, y1), (x2, y2), color, 2)
-
-        caption = f"Kelas {kelas} {diameter:.1f}cm"
-        (tw, th), _ = cv2.getTextSize(caption, cv2.FONT_HERSHEY_SIMPLEX, 0.5, 2)
-        cv2.rectangle(annotated, (x1, max(0, y1 - th - 8)), (x1 + tw + 8, y1), color, -1)
-        cv2.putText(
-            annotated,
-            caption,
-            (x1 + 4, max(th + 2, y1 - 4)),
-            cv2.FONT_HERSHEY_SIMPLEX,
-            0.5,
-            (255, 255, 255),
-            1,
-            cv2.LINE_AA,
+        kategori, kematangan, short_label, ukuran, grade, status_sortir = self._classify_fruit(
+            r_val, g_val, b_val, diameter
         )
+        color = self.COLORS[kategori]
+        caption = f"{short_label} {diameter:.1f}cm"
+        if kategori == 2:
+            caption = f"{short_label} ({grade[-1]}) {diameter:.1f}cm"
+
+        if draw and annotated is not None:
+            if mask is not None:
+                roi_ann = annotated[max(0, y1):max(1, y2), max(0, x1):max(1, x2)]
+                roi_m = mask[max(0, y1):max(1, y2), max(0, x1):max(1, x2)] > 0
+                if roi_ann.size > 0 and np.any(roi_m):
+                    tinted = roi_ann.copy()
+                    tinted[roi_m] = (
+                        tinted[roi_m].astype(np.float32) * 0.72
+                        + np.array(color, dtype=np.float32) * 0.28
+                    ).astype(np.uint8)
+                    annotated[max(0, y1):max(1, y2), max(0, x1):max(1, x2)] = tinted
+                cnts, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+                cv2.drawContours(annotated, cnts, -1, color, 2)
+            else:
+                cv2.rectangle(annotated, (x1, y1), (x2, y2), color, 2)
+
+            (tw, th), _ = cv2.getTextSize(caption, cv2.FONT_HERSHEY_SIMPLEX, 0.5, 2)
+            cv2.rectangle(annotated, (x1, max(0, y1 - th - 8)), (x1 + tw + 8, y1), color, -1)
+            cv2.putText(
+                annotated,
+                caption,
+                (x1 + 4, max(th + 2, y1 - 4)),
+                cv2.FONT_HERSHEY_SIMPLEX,
+                0.5,
+                (255, 255, 255),
+                1,
+                cv2.LINE_AA,
+            )
 
         return {
             "r": r_val,
@@ -207,15 +233,20 @@ class OrangeDetector:
             "b": b_val,
             "diameter": diameter,
             "ukuran": ukuran,
+            "kategori": kategori,
             "kematangan": kematangan,
-            "kelas": kelas,
-            "kelas_nama": kelas_nama,
+            "short_label": short_label,
+            "grade": grade,
+            "status_sortir": status_sortir,
+            "caption": caption,
             "confidence": round(conf, 2),
             "area": mask_area if mask_area > 0 else (x2 - x1) * (y2 - y1),
+            "box": [x1, y1, x2, y2],
+            "polygon": self._extract_polygon(mask) if not draw else [],
         }
 
-    def process_frame(self, frame: np.ndarray):
-        annotated = frame.copy()
+    def process_frame(self, frame: np.ndarray, draw: bool = True):
+        annotated = frame.copy() if draw else None
         h_img, w_img = frame.shape[:2]
         results = self.model.predict(
             frame,
@@ -250,7 +281,7 @@ class OrangeDetector:
 
         detections = []
         for item in kept_items:
-            detections.append(self._build_detection(frame, annotated, item))
+            detections.append(self._build_detection(frame, annotated, item, draw))
 
         detections.sort(key=lambda d: d["confidence"], reverse=True)
         return annotated, detections

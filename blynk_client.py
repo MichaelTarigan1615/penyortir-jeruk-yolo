@@ -3,10 +3,9 @@ import requests
 
 
 class BlynkClient:
-    BASE_URL = "https://sgp1.blynk.cloud/external/api"
-
-    def __init__(self, token: str):
+    def __init__(self, token: str, base_url: str = "https://sgp1.blynk.cloud/external/api"):
         self.token = token
+        self.base_url = base_url.rstrip("/")
         self.connected = False
 
     def set_token(self, token: str):
@@ -23,15 +22,28 @@ class BlynkClient:
         g_val: int,
         b_val: int,
         diameter: float,
-        kelas_label: str,
-        total_count: int,
+        kategori_ukuran: str,
+        count_mentah: int,
+        count_setengah: int,
+        count_matang: int,
+        status_sortir: str,
     ):
         if not self._is_valid_token():
             self.connected = False
             return
         thread = threading.Thread(
             target=self._push_worker,
-            args=(r_val, g_val, b_val, diameter, kelas_label, total_count),
+            args=(
+                r_val,
+                g_val,
+                b_val,
+                diameter,
+                kategori_ukuran,
+                count_mentah,
+                count_setengah,
+                count_matang,
+                status_sortir,
+            ),
             daemon=True,
         )
         thread.start()
@@ -42,19 +54,25 @@ class BlynkClient:
         g_val: int,
         b_val: int,
         diameter: float,
-        kelas_label: str,
-        total_count: int,
+        kategori_ukuran: str,
+        count_mentah: int,
+        count_setengah: int,
+        count_matang: int,
+        status_sortir: str,
     ):
         try:
-            url = f"{self.BASE_URL}/batch/update"
+            url = f"{self.base_url}/batch/update"
             params = {
                 "token": self.token,
                 "v0": r_val,
                 "v1": g_val,
                 "v2": b_val,
                 "v3": round(diameter, 2),
-                "v4": kelas_label,
-                "v5": total_count,
+                "v4": kategori_ukuran,
+                "v5": count_mentah,
+                "v6": count_setengah,
+                "v7": count_matang,
+                "v8": status_sortir,
             }
             resp = requests.get(url, params=params, timeout=3)
             self.connected = resp.status_code == 200
@@ -77,8 +95,8 @@ class BlynkClient:
 
     def _update_mode_worker(self, auto_mode: bool):
         try:
-            url = f"{self.BASE_URL}/update"
-            params = {"token": self.token, "v6": 1 if auto_mode else 0}
+            url = f"{self.base_url}/update"
+            params = {"token": self.token, "v9": 1 if auto_mode else 0}
             resp = requests.get(url, params=params, timeout=3)
             self.connected = resp.status_code == 200
         except requests.RequestException:
@@ -89,13 +107,13 @@ class BlynkClient:
             self.connected = False
             return None
         try:
-            url = f"{self.BASE_URL}/get?token={self.token}&v6"
+            url = f"{self.base_url}/get?token={self.token}&v9"
             resp = requests.get(url, timeout=3)
             if resp.status_code == 200:
                 self.connected = True
                 raw = resp.text.strip()
                 if raw.startswith("{"):
-                    val = str(resp.json().get("v6", "")).strip()
+                    val = str(resp.json().get("v9", "")).strip()
                 else:
                     val = raw.strip('[]" ')
                 return val == "1"
